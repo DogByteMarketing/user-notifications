@@ -53,24 +53,22 @@ The admin bell is always in the WordPress admin toolbar, next to the username. T
 
 Frontend items are added to the notification sidebar and the badge. Frontend notifications must be enabled in the plugin settings. Logged-in dismissals are saved on the user account. Guest dismissals are saved in the `user_notifications_dismissed` cookie. The Advanced setting Disable Third-Party Notifications turns this filter off for both contexts.
 
-```php
-add_filter('user_notifications_notifications', 'my_plugin_notifications', 10, 2);
+    add_filter('user_notifications_notifications', 'my_plugin_notifications', 10, 2);
 
-function my_plugin_notifications($notifications, $context) {
-  if ('admin_bar' !== $context && 'frontend' !== $context) {
-    return $notifications;
-  }
+    function my_plugin_notifications($notifications, $context) {
+        if ('admin_bar' !== $context && 'frontend' !== $context) {
+            return $notifications;
+        }
 
-  $notifications[] = array(
-    'id'          => 'my-plugin-welcome',
-    'title'       => 'Welcome',
-    'message'     => 'You can dismiss this.',
-    'url'         => 'https://example.com',
-  );
+        $notifications[] = array(
+            'id'          => 'my-plugin-welcome',
+            'title'       => 'Welcome',
+            'message'     => 'You can dismiss this.',
+            'url'         => 'https://example.com',
+        );
 
-  return $notifications;
-}
-```
+        return $notifications;
+    }
 
 Return the item for `admin_bar`, `frontend`, or both.
 
