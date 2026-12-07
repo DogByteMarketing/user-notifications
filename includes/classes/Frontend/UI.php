@@ -98,10 +98,36 @@ class UI {
       'order'          => 'DESC',
     ));
 
+    $visible = array();
+
+    foreach (Notifications::get_visible_notifications() as $notification) {
+      $visible[Notifications::storage_id($notification['plugin'], $notification['id'])] = $notification;
+    }
+
     foreach ($notifications as $notification) {
       $user_id = (int) get_post_meta($notification->ID, '_user_id', true);
 
       if ($user_id && $user_id !== (int) $current_user_id) {
+        continue;
+      }
+
+      // Saved notifications from other plugins stay in this loop so everything is ordered by date.
+      if (0 === strpos($notification->post_name, Notification_Hooks::SLUG_PREFIX)) {
+        $external_id = substr($notification->post_name, strlen(Notification_Hooks::SLUG_PREFIX));
+
+        // Dismissed ones, and ones turned off by the third-party setting, are not in the visible list.
+        if (isset($visible[$external_id])) {
+          $items[] = array(
+            'id'          => 0,
+            'title'       => $visible[$external_id]['title'],
+            'content'     => $visible[$external_id]['message'],
+            'time'        => '',
+            'unread'      => true,
+            'url'         => $visible[$external_id]['url'],
+            'external_id' => $external_id,
+          );
+        }
+
         continue;
       }
 
@@ -113,18 +139,6 @@ class UI {
         'unread'      => !in_array((int) $notification->ID, $read_ids, true),
         'url'         => '',
         'external_id' => '',
-      );
-    }
-
-    foreach (Notifications::get_visible_notifications('frontend') as $notification) {
-      $items[] = array(
-        'id'          => 0,
-        'title'       => $notification['title'],
-        'content'     => $notification['message'],
-        'time'        => '',
-        'unread'      => true,
-        'url'         => $notification['url'],
-        'external_id' => $notification['id'],
       );
     }
 

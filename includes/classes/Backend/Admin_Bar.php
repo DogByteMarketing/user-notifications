@@ -2,7 +2,8 @@
 
 namespace DogByteMarketing\User_Notifications\Backend;
 
-use DogByteMarketing\User_Notifications\Notifications;
+use DogByteMarketing\User_Notifications\Admin_Notifications;
+use DogByteMarketing\User_Notifications\Utils;
 
 class Admin_Bar {
 
@@ -35,18 +36,16 @@ class Admin_Bar {
   /**
    * Init
    *
-   * The bell belongs in wp-admin only, beside the username.
+   * The bell sits beside the username wherever the admin toolbar shows, in wp-admin and on the frontend.
    *
    * @return void
    */
   public function init() {
-    if (!is_admin()) {
-      return;
-    }
-
     add_action('admin_bar_menu', array($this, 'add_bell'), 9990);
     add_action('admin_footer', array($this, 'render_panel'));
+    add_action('wp_footer', array($this, 'render_panel'));
     add_action('admin_enqueue_scripts', array($this, 'enqueue'));
+    add_action('wp_enqueue_scripts', array($this, 'enqueue'));
   }
 
   /**
@@ -56,7 +55,11 @@ class Admin_Bar {
    * @return void
    */
   public function add_bell($wp_admin_bar) {
-    $count = Notifications::count_unread_admin_notifications();
+    if (!Admin_Notifications::user_can_view()) {
+      return;
+    }
+
+    $count = Admin_Notifications::count_unread();
     $title  = '<span class="user-notifications-admin-bell__icon">';
     $title .= '<span class="ab-icon dashicons dashicons-bell" aria-hidden="true"></span>';
 
@@ -86,8 +89,13 @@ class Admin_Bar {
    * @return void
    */
   public function render_panel() {
-    $notifications = Notifications::get_visible_notifications('admin_bar');
-    $read_ids      = Notifications::get_read_ids();
+    // On the frontend the toolbar can be hidden, and the panel has nothing to open from without it.
+    if (!Admin_Notifications::user_can_view() || !is_admin_bar_showing()) {
+      return;
+    }
+
+    $notifications = Admin_Notifications::get_notifications();
+    $read_ids      = Admin_Notifications::get_read_ids();
     $count         = 0;
 
     foreach ($notifications as $notification) {
@@ -164,7 +172,7 @@ class Admin_Bar {
             <?php echo esc_html($notification['title']); ?>
           <?php endif; ?>
         </span>
-        <span class="notification-item__time"><?php echo esc_html(Notifications::notification_time_ago($notification)); ?></span>
+        <span class="notification-item__time"><?php echo esc_html(Utils::time_ago($notification['time'])); ?></span>
         <span class="notification-item__actions">
           <?php if ($unread) : ?>
             <button type="button" class="notification-item__read" aria-label="<?php esc_attr_e('Mark as read', 'user-notifications'); ?>">
@@ -189,6 +197,10 @@ class Admin_Bar {
    * @return void
    */
   public function enqueue() {
+    if (!Admin_Notifications::user_can_view() || !is_admin_bar_showing()) {
+      return;
+    }
+
     wp_enqueue_style('user-notifications-admin-bar', plugins_url('/assets/css/backend/admin-bar.css', $this->plugin), array('dashicons'), $this->version);
     wp_enqueue_script('user-notifications-admin-bar', plugins_url('/assets/js/backend/admin-bar.js', $this->plugin), array('jquery', 'wp-i18n'), $this->version, true);
     wp_localize_script(

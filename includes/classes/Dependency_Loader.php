@@ -49,6 +49,15 @@ class Dependency_Loader {
   public function load_notifications() {
     $notifications = new Notifications();
     $notifications->init();
+
+    $admin_notifications = new Admin_Notifications();
+    $admin_notifications->init();
+
+    $backend_notification_hooks = new Backend\Notification_Hooks();
+    $backend_notification_hooks->init();
+
+    $frontend_notification_hooks = new Frontend\Notification_Hooks();
+    $frontend_notification_hooks->init();
   }
   
   /**

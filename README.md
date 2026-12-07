@@ -15,8 +15,9 @@ This plugin is ideal for websites and WooCommerce stores looking to improve user
 - Sidebar notifications for detailed views of messages
 - Clean and modern design with customizable icons and styles
 - Privacy settings
-- Admin toolbar bell for notifications from other plugins
-- Hook for other plugins to add dismissible notifications in the admin bar and on the frontend
+- Admin toolbar bell for notifications from other plugins, shown to administrators only, in wp-admin and on the frontend wherever the toolbar shows
+- Action for other plugins to add notifications for administrators, saved in the database and removed after 30 days
+- Actions and filters for other plugins to add, update, get, and remove frontend notifications, saved in the database
 - Allows other plugins to integrate with User Notifications and send custom notifications, with an optional setting to disable notifications from external plugins.
 - Mark one notification as read, or mark all as read
 - Relative time on notification rows
@@ -44,36 +45,98 @@ Want to help? Submit a PR on [Github](https://github.com/DogByteMarketing/user-n
 
 ## For developers
 
-Other plugins can add their own notifications when User Notifications is active. If this plugin is not active, the filter never runs.
+Other plugins can add their own notifications when User Notifications is active. If this plugin is not active, nothing runs.
 
-The filter is `user_notifications_notifications`. The second argument is the context: `admin_bar` or `frontend`.
+### Admin notifications
 
-Each item needs an `id` and a `title`. `message` and `url` are optional. Every notification can be dismissed. `id` is stored when the visitor dismisses the item, so keep it stable. Ids are saved with `sanitize_key`, so use lowercase letters, numbers, hyphens, and underscores.
+Use the `add_admin_notification_dbm` action to add a notification for administrators. It is saved in the database and shown in the admin toolbar bell, next to the username, in wp-admin and on the frontend wherever the toolbar shows. Only users who can `manage_options` see the bell. Each administrator marks notifications read on their own, and the badge shows how many they have not read. When that number is zero, the bell stays and the badge is hidden. Notifications are removed after 30 days.
 
-The admin bell is always in the WordPress admin toolbar, next to the username. The badge shows the number of `admin_bar` notifications that have not been marked read. When that number is zero, the bell stays and the badge is hidden. Marking one read, or marking all read, keeps the item in the panel. An optional `time` unix timestamp sets the relative time. If it is left out, the first time that id appears is stored and reused.
-
-Frontend items are added to the notification sidebar and the badge. Frontend notifications must be enabled in the plugin settings. Logged-in dismissals are saved on the user account. Guest dismissals are saved in the `user_notifications_dismissed` cookie. The Advanced setting Disable Third-Party Notifications turns this filter off for both contexts.
+Each item needs a `plugin` (your plugin slug), an `id`, and a `title`. `message`, `url`, and `time` are optional. `time` is a unix timestamp. If it is left out, the time the notification was added is used. `plugin` and `id` are saved with `sanitize_key`, so use lowercase letters, numbers, hyphens, and underscores. Together they keep a notification from being added twice, and they keep two plugins from colliding on the same `id`, so calling the action again with the same plugin and id does nothing.
 
 ```php
-add_filter('user_notifications_notifications', 'my_plugin_notifications', 10, 2);
-
-function my_plugin_notifications($notifications, $context) {
-  if ('admin_bar' !== $context && 'frontend' !== $context) {
-    return $notifications;
-  }
-
-  $notifications[] = array(
-    'id'          => 'my-plugin-welcome',
-    'title'       => 'Welcome',
-    'message'     => 'You can dismiss this.',
-    'url'         => 'https://example.com',
-  );
-
-  return $notifications;
-}
+do_action('add_admin_notification_dbm', array(
+  'plugin'  => 'my-plugin',
+  'id'      => 'update',
+  'title'   => 'My Plugin needs attention',
+  'message' => 'Optional details.',
+  'url'     => admin_url('admin.php?page=my-plugin'),
+));
 ```
 
-Return the item for `admin_bar`, `frontend`, or both.
+Use the `remove_admin_notification_dbm` action with the same plugin and id to remove a notification for every administrator, for example when the problem is fixed. If no notification has that pair, nothing happens.
+
+```php
+do_action('remove_admin_notification_dbm', array(
+  'plugin' => 'my-plugin',
+  'id'     => 'update',
+));
+```
+
+Use the `update_admin_notification_dbm` action to change a notification that was already added. It needs `plugin` and `id`. Only the fields you pass (`title`, `message`, `url`, `time`) are changed. Nothing is created if the pair does not exist, so use the add action for that. Administrators who already read the notification keep it marked as read.
+
+```php
+do_action('update_admin_notification_dbm', array(
+  'plugin'  => 'my-plugin',
+  'id'      => 'update',
+  'message' => 'The update is now ready to install.',
+));
+```
+
+Use the `get_admin_notification_dbm` filter to read a notification. It is a filter because an action cannot return a value. The second argument needs `plugin` and `id`. It returns an array with `plugin`, `id`, `title`, `message`, `url`, and `time`. If nothing is found, it returns the first value you passed in, so pass `null` and check for it.
+
+```php
+$notification = apply_filters('get_admin_notification_dbm', null, array(
+  'plugin' => 'my-plugin',
+  'id'     => 'update',
+));
+```
+
+### Frontend notifications
+
+Use the `add_user_notification_dbm` action to add a notification to the notification sidebar. It is saved in the database and shown in the sidebar and the badge for everyone. Every visitor can dismiss it. Logged-in dismissals are saved on the user account, and guest dismissals are saved in the `user_notifications_dismissed` cookie. It stays until it is removed.
+
+Each item needs a `plugin` (your plugin slug), an `id`, and a `title`. `message`, `url`, `time`, and `user_id` are optional. `time` is a unix timestamp. If it is left out, the time the notification was added is used. `plugin` and `id` are saved with `sanitize_key`, so use lowercase letters, numbers, hyphens, and underscores. Together they keep a notification from being added twice, and they keep two plugins from colliding on the same `id`, so calling the action again with the same plugin and id does nothing. The pair is also stored when a visitor dismisses the notification, so keep both stable.
+
+`user_id` shows the notification to that user only. It needs the User Targeting setting under Privacy. If that setting is off or the user does not exist, the notification is not added, so it can never show for everyone by mistake.
+
+```php
+do_action('add_user_notification_dbm', array(
+  'plugin'  => 'my-plugin',
+  'id'      => 'sale',
+  'title'   => 'Spring sale',
+  'message' => 'Take 20% off until Friday.',
+));
+```
+
+Use the `remove_user_notification_dbm` action with the same plugin and id to remove a notification. If no notification has that pair, nothing happens. Notifications you created by hand are never matched.
+
+```php
+do_action('remove_user_notification_dbm', array(
+  'plugin' => 'my-plugin',
+  'id'     => 'sale',
+));
+```
+
+Use the `update_user_notification_dbm` action to change a notification that was already added. It needs `plugin` and `id`. Only the fields you pass (`title`, `message`, `url`, `time`) are changed. Nothing is created if the pair does not exist, so use the add action for that. The user it is limited to cannot be changed, so remove it and add it again for that.
+
+```php
+do_action('update_user_notification_dbm', array(
+  'plugin'  => 'my-plugin',
+  'id'      => 'sale',
+  'message' => 'Take 25% off until Friday.',
+));
+```
+
+Use the `get_user_notification_dbm` filter to read a notification. It is a filter because an action cannot return a value. The second argument needs `plugin` and `id`. It returns an array with `plugin`, `id`, `title`, `message`, `url`, `time`, and `user_id` (`0` when it is for everyone). If nothing is found, it returns the first value you passed in, so pass `null` and check for it.
+
+```php
+$notification = apply_filters('get_user_notification_dbm', null, array(
+  'plugin' => 'my-plugin',
+  'id'     => 'sale',
+));
+```
+
+The Advanced setting Disable Third-Party Notifications turns off adding notifications through the add actions.
 
 ## GDPR
 
@@ -86,11 +149,21 @@ This plugin collects and stores certain data on your server to ensure proper fun
 - Storing plugin settings
 - Remembering which notices have been dismissed
 - Storing dismissed notification IDs from other plugins in user meta on the logged-in user's account (`_dismissed_user_notifications`)
-- Storing which admin notifications a logged-in user has marked read in user meta (`_read_admin_notifications`)
-- Storing the first time each admin notification id was seen, in a site option (`user_notifications_admin_seen`), so relative times stay the same
+- Storing notifications that other plugins add for administrators in the database as `user_admin_notice` posts (title, message, link, and time). They are deleted after 30 days. They only contain personal data if the plugin that adds them puts it in the message.
+- Storing which admin notifications an administrator has marked read in user meta (`_read_admin_notifications`)
+- Storing notifications that other plugins add for the front end in the database as `user_notification` posts (title, message, link, and time). When User Targeting is enabled, one can be linked to a single user ID in post meta (`_user_id`). They stay until the plugin that added them removes them, and they only contain personal data if that plugin puts it in the message.
 - For guests, storing those dismissed notification IDs in a first-party cookie named `user_notifications_dismissed`. The cookie lasts one year, stays on this site, and is not shared with other sites. It only remembers which notifications a guest dismissed.
 
 ## Changelog
+
+### 1.2.0
+
+- Added: Actions and filters so other plugins can add, update, get, and remove saved admin and frontend notifications
+- Added: Daily cleanup that removes admin notifications older than 30 days
+- Added: Required plugin slug on admin and frontend notification hooks so ids cannot collide across plugins
+- Updated: Admin toolbar bell also shows on the frontend wherever the admin toolbar shows
+- Updated: Admin notifications are marked read per administrator by notification
+- Removed: user_notifications_notifications filter for admin and frontend notifications
 
 ### 1.1.0
 

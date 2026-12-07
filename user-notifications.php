@@ -3,7 +3,7 @@
 /**
  * Plugin Name: User Notifications
  * Description: Send notifications to your users.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Dog Byte Marketing
@@ -19,33 +19,6 @@ namespace DogByteMarketing\User_Notifications;
 if (!defined('ABSPATH')) exit;
 
 require plugin_dir_path( __FILE__ ) . 'vendor/autoload.php';
-
-/**
- * Increase cSAT
- * Send marketing messages to logged in and guest users
- * Easily notify users of changes
- */
-
-/**
- * To-Do
- * 
- * Add admin settings for design and colors and icon classes
- * 
- * Add notification count
- * Add order status updates as notifications to users
- * Store read messages via the users account (add a snippet about updating their GDPR notice)
- * Implement an option to only show future notifications to new users
- * Implement an option for Shortcode, and a fixed icon injection
- * Implement an option for auto-delete last X days
- * Implement option in CPT to set who to show to
- * Implement option in CPT to have expiration date
- * Add tracking for opens / clicks
- * Add hooks for other plugin developers to use
- * Add ability to enable various options dependant on GDPR like including Font-Awesome locally if icon don't load
- * 
- * Add we want to hear your ideas on plugin page
- * 
- */
 
 class User_Notifications
 {
